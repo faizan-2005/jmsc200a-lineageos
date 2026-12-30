@@ -10,6 +10,18 @@ This project is my own take on installing and setting up **LineageOS 18.1 TV** o
 
 ---
 
+## Screenshots
+
+Screenshots from a working `JMSC200A` running LineageOS 18.1 with the Google Play Store and helper setup. Personal details in the settings screenshot are redacted.
+
+| About / LineageOS build | Google Play Store |
+| --- | --- |
+| ![About device](docs/screenshots/about.png) | ![Google Play Store](docs/screenshots/play-store.png) |
+| **Glass launcher / app grid** | **Settings** |
+| ![Launcher app grid](docs/screenshots/launcher-apps.png) | ![Settings](docs/screenshots/settings.png) |
+
+---
+
 ## Why this toolkit exists
 
 - **One Python entry point** instead of a pile of shell snippets.
