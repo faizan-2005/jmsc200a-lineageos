@@ -19,19 +19,22 @@
         {
           "file": "system_ext_lineage.img",
           "partition": "system_ext",
-          "size": 80760832,
+          "partition_size": 80760832,
+          "file_size": 80519232,
           "sha256": "184450340c78699c1a8539682522a08a132763ab612ab3a0651fa02e367e6513"
         },
         {
           "file": "product_lineage.img",
           "partition": "product",
-          "size": 138174464,
+          "partition_size": 138174464,
+          "file_size": 137756772,
           "sha256": "e7356f87a70958055a3a9d593651fbf40c9e636709c858dfe6c051f57a659121"
         },
         {
           "file": "system_lineage.img",
           "partition": "system",
-          "size": 606732288,
+          "partition_size": 606732288,
+          "file_size": 604872864,
           "sha256": "5772de4cc80c06a146cbdca237e5378bce61d1a5c8455e31db58ad0a01f8268e"
         }
       ]
@@ -44,13 +47,15 @@
         {
           "file": "system_ext_gapps.img",
           "partition": "system_ext",
-          "size": 115343360,
+          "partition_size": 115343360,
+          "file_size": 115343360,
           "sha256": "84a1b8559c30122fb732e9162a445144a40d0a704f833ec1d34b8ce02ed999f4"
         },
         {
           "file": "product_gapps.img",
           "partition": "product",
-          "size": 629145600,
+          "partition_size": 629145600,
+          "file_size": 629145600,
           "sha256": "b2fdd28f647f053881ad9bebf7f5d6e1c53bf332521d6acb6e0c3053eb5cbdb7"
         }
       ]

@@ -6,7 +6,7 @@
 
 This project is my own take on installing and setting up **LineageOS 18.1 TV** on the Jio STB `JMSC200A`. It is written from scratch in Python, with a transparent manifest, SHA-256 verification before every flash, slot-aware fastbootd logic, and a colourful terminal menu for people who prefer selecting options instead of remembering long commands.
 
-> **This repository is not affiliated with Reliance Jio, Google, LineageOS, MindTheGapps, Amlogic, or any other project mentioned here.** It contains no ROM images or APKs. You supply your own legally obtained files and you keep your own stock backup. Read [docs/CREDITS.md](docs/CREDITS.md) for full attribution.
+> **This repository is not affiliated with Reliance Jio, Google, LineageOS, MindTheGapps, Amlogic, or any other project mentioned here.** No ROM images or APKs are stored in git; the five flashable image files are attached to the Releases page. You still keep your own stock backup. Read [docs/CREDITS.md](docs/CREDITS.md) for full attribution.
 
 ---
 
@@ -27,7 +27,7 @@ Screenshots from a working `JMSC200A` running LineageOS 18.1 with the Google Pla
 - **One Python entry point** instead of a pile of shell snippets.
 - **Colourful interactive menu** when you run `python jmscflash.py` with no arguments.
 - **Slot-aware flashing**: detects the active slot (`_a` or `_b`), never switches slots, and never touches `boot`, `vendor_boot`, `dtbo`, `vendor`, `odm`, `env`, or `factory`.
-- **Manifest-driven verification**: every image is checked against its expected size and SHA-256 from [manifest.json](manifest.json) before fastboot is allowed to write anything.
+- **Manifest-driven verification**: every image is checked against its expected file size and SHA-256 from [manifest.json](manifest.json) before fastboot is allowed to write anything.
 - **Clear safety checks**: fastbootd `is-userspace: yes`, `unlocked: yes`, `product: ohm`, `snapshot-update-status: none`, and stock logical `vendor` / `odm` presence.
 - **Post-install automation**: BLE remote stability fixes, HDMI-CEC power settings, helper APK installs, accessibility/overlay permissions, and optional `BootEnv` values.
 - **Original documentation**: installation flow, architecture, troubleshooting, and credits are all documented in this repository.
@@ -66,6 +66,37 @@ The binary images and APKs are **not included** in this repository. The script l
 5. The parent folder of the repository (handy if the repo sits inside an existing share package)
 
 If the folders are found, helper APKs are taken from `<asset-root>/apks/` unless you pass `--apks-dir`.
+
+---
+
+## Download the image files
+
+The five flashable image files are attached to the GitHub Release, not stored in git:
+
+**Releases page:** <https://github.com/faizan-2005/jmsc200a-lineageos/releases/latest>
+
+| Group | File | Partition | File size | Partition size |
+| --- | --- | --- | ---: | ---: |
+| LineageOS | [`system_ext_lineage.img`](https://github.com/faizan-2005/jmsc200a-lineageos/releases/download/v1.0.0/system_ext_lineage.img) | `system_ext` | 80,519,232 | 80,760,832 |
+| LineageOS | [`product_lineage.img`](https://github.com/faizan-2005/jmsc200a-lineageos/releases/download/v1.0.0/product_lineage.img) | `product` | 137,756,772 | 138,174,464 |
+| LineageOS | [`system_lineage.img`](https://github.com/faizan-2005/jmsc200a-lineageos/releases/download/v1.0.0/system_lineage.img) | `system` | 604,872,864 | 606,732,288 |
+| GApps | [`system_ext_gapps.img`](https://github.com/faizan-2005/jmsc200a-lineageos/releases/download/v1.0.0/system_ext_gapps.img) | `system_ext` | 115,343,360 | 115,343,360 |
+| GApps | [`product_gapps.img`](https://github.com/faizan-2005/jmsc200a-lineageos/releases/download/v1.0.0/product_gapps.img) | `product` | 629,145,600 | 629,145,600 |
+
+After downloading, create this layout:
+
+```text
+images/
+├── lineage_os_18.1_v2/
+│   ├── system_ext_lineage.img
+│   ├── product_lineage.img
+│   └── system_lineage.img
+└── gapps_atv_fixed/
+    ├── system_ext_gapps.img
+    └── product_gapps.img
+```
+
+> **Boot and vbmeta images are not downloadable and not included.** `boot_<slot>.img` and `vbmeta_<slot>.img` are device-specific stock partitions: back them up from your own STB with `python jmscflash.py backup ...` before flashing. The toolkit never flashes `boot` and only uses your own backed-up `vbmeta_<slot>.img` in `prepare-vbmeta`.
 
 ---
 
@@ -208,20 +239,20 @@ is.bestmode=true
 - Device identity (`JMSC200A` / `ohm` / Amlogic S905X4)
 - LineageOS 18.1 TV images (`system`, `system_ext`, `product`) — flash mode `create`
 - GApps ATV images (`system_ext`, `product`) — flash mode `resize`
-- Exact byte sizes and SHA-256 hashes
+- Logical **partition sizes** (used for `create-logical-partition` / `resize-logical-partition`), exact **file sizes**, and SHA-256 hashes
 - Suggested stock backup partitions
 
 Current expected image checksums:
 
-| Image | Size | SHA-256 |
-| --- | ---: | --- |
-| `system_ext_lineage.img` | 80,760,832 | `184450340c78699c1a8539682522a08a132763ab612ab3a0651fa02e367e6513` |
-| `product_lineage.img` | 138,174,464 | `e7356f87a70958055a3a9d593651fbf40c9e636709c858dfe6c051f57a659121` |
-| `system_lineage.img` | 606,732,288 | `5772de4cc80c06a146cbdca237e5378bce61d1a5c8455e31db58ad0a01f8268e` |
-| `system_ext_gapps.img` | 115,343,360 | `84a1b8559c30122fb732e9162a445144a40d0a704f833ec1d34b8ce02ed999f4` |
-| `product_gapps.img` | 629,145,600 | `b2fdd28f647f053881ad9bebf7f5d6e1c53bf332521d6acb6e0c3053eb5cbdb7` |
+| Image | Partition size | File size | SHA-256 |
+| --- | ---: | ---: | --- |
+| `system_ext_lineage.img` | 80,760,832 | 80,519,232 | `184450340c78699c1a8539682522a08a132763ab612ab3a0651fa02e367e6513` |
+| `product_lineage.img` | 138,174,464 | 137,756,772 | `e7356f87a70958055a3a9d593651fbf40c9e636709c858dfe6c051f57a659121` |
+| `system_lineage.img` | 606,732,288 | 604,872,864 | `5772de4cc80c06a146cbdca237e5378bce61d1a5c8455e31db58ad0a01f8268e` |
+| `system_ext_gapps.img` | 115,343,360 | 115,343,360 | `84a1b8559c30122fb732e9162a445144a40d0a704f833ec1d34b8ce02ed999f4` |
+| `product_gapps.img` | 629,145,600 | 629,145,600 | `b2fdd28f647f053881ad9bebf7f5d6e1c53bf332521d6acb6e0c3053eb5cbdb7` |
 
-Run `python jmscflash.py manifest` to print the same table from the file. If you use a different image build, update `manifest.json` with the new sizes/hashes before flashing; the script intentionally refuses mismatches.
+The Lineage files are smaller than the logical partitions that hold them; the script verifies the file size and SHA-256, then uses the partition size when talking to fastbootd. Run `python jmscflash.py manifest` to print the same table from the file. If you use a different image build, update `manifest.json` (`partition_size`, `file_size`, `sha256`) before flashing; the script intentionally refuses mismatches.
 
 ---
 

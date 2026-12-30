@@ -39,7 +39,8 @@ There is no hidden state and no configuration database. The manifest is the only
         {
           "file": "system_lineage.img",
           "partition": "system",
-          "size": 606732288,
+          "partition_size": 606732288,
+          "file_size": 604872864,
           "sha256": "..."
         }
       ]
@@ -49,11 +50,12 @@ There is no hidden state and no configuration database. The manifest is the only
 }
 ```
 
-- `groups.lineage.mode` is `create`: each item's logical partition is deleted if present, recreated with the manifest size, then flashed.
-- `groups.gapps.mode` is `resize`: existing logical partitions (`product`, `system_ext`) are resized and then flashed.
+- `groups.lineage.mode` is `create`: each item's logical partition is deleted if present, recreated with the manifest `partition_size`, then flashed.
+- `groups.gapps.mode` is `resize`: existing logical partitions (`product`, `system_ext`) are resized to `partition_size` and then flashed.
 - Partition names in `items` are **base names** (for example `system`). The active slot suffix (`_a` or `_b`) is appended at runtime and is always derived from the device, never hardcoded.
+- `partition_size` is the logical partition size passed to `create-logical-partition` / `resize-logical-partition`. `file_size` is the exact byte size of the image file on disk. These can differ: sparse/raw Lineage system images are smaller than the partition that holds them. The script checks `file_size` and `sha256` against the downloaded file, then uses `partition_size` when talking to fastbootd.
 
-If you use a custom image build, update `size` and `sha256` for each changed file. The script refuses to flash when either value does not match on disk.
+If you use a custom image build, update `partition_size`, `file_size`, and `sha256` for each changed file. The script refuses to flash when the file size or hash does not match on disk.
 
 ---
 

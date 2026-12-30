@@ -212,9 +212,9 @@ def verify_group(manifest: dict, group: str, asset_root: Path | None) -> tuple[d
         if not path.is_file():
             raise ToolError(f"Missing image: {path}")
         actual_size = path.stat().st_size
-        if actual_size != item["size"]:
+        if actual_size != item["file_size"]:
             raise ToolError(
-                f"Size mismatch for {item['file']}: expected {item['size']} bytes, got {actual_size}."
+                f"Size mismatch for {item['file']}: expected {item['file_size']} bytes, got {actual_size}."
             )
         print(f"  hashing {item['file']} ({human_size(actual_size)}) ...", flush=True)
         actual_hash = sha256_file(path)
@@ -273,7 +273,8 @@ def cmd_manifest(args: argparse.Namespace, bridge: Bridge, manifest: dict) -> in
         for item in spec["items"]:
             print(
                 f"  {item['file']:<28} -> {item['partition']:<10} "
-                f"{item['size']:>10} bytes  sha256={item['sha256'][:16]}..."
+                f"part={item['partition_size']:>10} file={item['file_size']:>10} "
+                f"sha256={item['sha256'][:16]}..."
             )
         print()
     print(f"Backup partitions listed: {len(manifest['backup_partitions'])}")
@@ -447,8 +448,8 @@ def cmd_flash_lineage(args: argparse.Namespace, bridge: Bridge, manifest: dict) 
     print("\n[2/3] Creating logical partitions and flashing LineageOS images")
     for item, path in resolved:
         part = f"{item['partition']}_{slot}"
-        print(f"  create {part} ({item['size']} bytes)")
-        bridge.run_fastboot(["create-logical-partition", part, str(item["size"])], timeout=60)
+        print(f"  create {part} ({item['partition_size']} bytes)")
+        bridge.run_fastboot(["create-logical-partition", part, str(item["partition_size"])], timeout=60)
         print(f"  flash  {part} <- {item['file']}")
         output = bridge.run_fastboot(["flash", part, str(path)], timeout=600)
         print(f"    {compact_output(output)}")
@@ -478,8 +479,8 @@ def cmd_flash_gapps(args: argparse.Namespace, bridge: Bridge, manifest: dict) ->
     print("\n[1/1] Resizing logical partitions and flashing GApps images")
     for item, path in resolved:
         part = f"{item['partition']}_{slot}"
-        print(f"  resize {part} -> {item['size']} bytes")
-        bridge.run_fastboot(["resize-logical-partition", part, str(item["size"])], timeout=60)
+        print(f"  resize {part} -> {item['partition_size']} bytes")
+        bridge.run_fastboot(["resize-logical-partition", part, str(item["partition_size"])], timeout=60)
         print(f"  flash  {part} <- {item['file']}")
         output = bridge.run_fastboot(["flash", part, str(path)], timeout=600)
         print(f"    {compact_output(output)}")

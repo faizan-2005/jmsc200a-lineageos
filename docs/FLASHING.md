@@ -8,7 +8,7 @@ The commands below assume you are in the repository root and that your image fol
 
 ## 0. Prepare the file layout
 
-`manifest.json` expects two folders:
+Download the five image files from the [GitHub Releases page](https://github.com/faizan-2005/jmsc200a-lineageos/releases/latest) and arrange them in two folders (the release does **not** include `boot` or `vbmeta` images; those come from your own stock backup):
 
 ```text
 <asset-root>/
@@ -160,12 +160,12 @@ python jmscflash.py flash-lineage
 
 The script will:
 
-1. Verify size and SHA-256 of `system_ext_lineage.img`, `product_lineage.img`, and `system_lineage.img`.
+1. Verify file size and SHA-256 of `system_ext_lineage.img`, `product_lineage.img`, and `system_lineage.img`.
 2. Check `is-userspace: yes`, `unlocked: yes`, `product: ohm`, `snapshot-update-status: none`.
 3. Detect the active slot (`_a` or `_b`) and confirm `vendor_<slot>` and `odm_<slot>` are still logical partitions.
 4. Ask for a `YES` confirmation (skip with `--yes`).
 5. Delete old logical OS partitions and any COW partitions listed in its plan.
-6. Create `system_<slot>`, `system_ext_<slot>`, and `product_<slot>` with the exact image sizes.
+6. Create `system_<slot>`, `system_ext_<slot>`, and `product_<slot>` with the manifest `partition_size` values.
 7. Flash each image.
 8. Call `set_active` only with the already-active slot.
 
@@ -247,7 +247,7 @@ python jmscflash.py flash-gapps --yes
 fastboot reboot
 ```
 
-The script verifies both GApps images, checks the active slot, resizes `system_ext_<slot>` and `product_<slot>` to the manifest sizes, and flashes the fixed GApps images. No additional data wipe is needed.
+The script verifies both GApps images, checks the active slot, resizes `system_ext_<slot>` and `product_<slot>` to the manifest `partition_size` values, and flashes the fixed GApps images. No additional data wipe is needed.
 
 The GApps images are the fixed ATV packages with the native `.so` libraries included for components such as AndroidMediaShell, Katniss, and related Google TV packages. Use the exact images whose hashes are in `manifest.json`, or update the manifest for your own build.
 
