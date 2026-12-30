@@ -620,6 +620,141 @@ def cmd_bootenv(args: argparse.Namespace, bridge: Bridge, manifest: dict) -> int
     return 0
 
 
+MAGISK_LOOKUP_SH = """MAGISK=""
+if command -v magisk >/dev/null 2>&1; then
+  MAGISK="magisk"
+elif [ -x /system/bin/magisk ]; then
+  MAGISK="/system/bin/magisk"
+elif [ -x /data/adb/magisk/magisk64 ]; then
+  MAGISK="/data/adb/magisk/magisk64"
+elif [ -x /data/adb/magisk/magisk32 ]; then
+  MAGISK="/data/adb/magisk/magisk32"
+elif [ -x /debug_ramdisk/magisk ]; then
+  MAGISK="/debug_ramdisk/magisk"
+fi
+"""
+
+
+def cmd_root_status(args: argparse.Namespace, bridge: Bridge, manifest: dict) -> int:
+    target = bridge.adb_root_session(args.serial)
+    print(f"[root-status] target={target}")
+    script = (
+        'echo "model=$(getprop ro.product.model)"\n'
+        'echo "device=$(getprop ro.product.device)"\n'
+        'echo "android=$(getprop ro.build.version.release)"\n'
+        'echo "lineage=$(getprop ro.lineage.version)"\n'
+        'echo "slot=$(getprop ro.boot.slot_suffix)"\n'
+        'echo "boot_state=$(getprop ro.boot.vbmeta.device_state)"\n'
+        'echo "verified_boot=$(getprop ro.boot.verifiedbootstate)"\n'
+        'echo "selinux=$(getenforce 2>/dev/null || true)"\n'
+        'echo "su_path=$(command -v su 2>/dev/null || true)"\n'
+        + MAGISK_LOOKUP_SH
+        + 'if [ -n "$MAGISK" ]; then\n'
+        '  echo "magisk_path=$MAGISK"\n'
+        '  echo "magisk_version=$($MAGISK -v 2>&1 | head -n 1)"\n'
+        '  echo "magisk_code=$($MAGISK -V 2>&1 | head -n 1)"\n'
+        'else\n'
+        '  echo "magisk_path="\n'
+        'fi\n'
+        'if [ -d /data/adb/modules ]; then\n'
+        '  for d in /data/adb/modules/*; do\n'
+        '    [ -d "$d" ] || continue\n'
+        '    id=""; name=""; version=""\n'
+        '    p="$d/module.prop"\n'
+        '    if [ -f "$p" ]; then\n'
+        '      while IFS="=" read -r k v; do\n'
+        '        case "$k" in\n'
+        '          id) id="$v" ;;\n'
+        '          name) name="$v" ;;\n'
+        '          version) version="$v" ;;\n'
+        '        esac\n'
+        '      done < "$p"\n'
+        '    fi\n'
+        '    state="enabled"\n'
+        '    [ -f "$d/disable" ] && state="disabled"\n'
+        '    [ -f "$d/remove" ] && state="remove"\n'
+        '    printf "module=%s\\t%s\\t%s\\t%s\\n" "${id:-$(basename "$d")}" "${name:-?}" "${version:-?}" "$state"\n'
+        '  done\n'
+        'fi\n'
+        'true\n'
+    )
+    output = bridge.shell_script(target, script, timeout=60)
+    values: dict[str, str] = {}
+    modules: list[list[str]] = []
+    for raw_line in output.splitlines():
+        line = raw_line.rstrip("\r")
+        if line.startswith("module="):
+            parts = line[len("module="):].split("\t")
+            while len(parts) < 4:
+                parts.append("?")
+            modules.append(parts)
+        elif "=" in line:
+            key, value = line.split("=", 1)
+            values[key.strip()] = value.strip()
+    print(
+        f"  device: {values.get('model') or '?'} / {values.get('device') or '?'} / "
+        f"Android {values.get('android') or '?'}"
+    )
+    if values.get("lineage"):
+        print(f"  LineageOS: {values['lineage']}")
+    print(f"  slot: {values.get('slot') or '?'}   boot_state: {values.get('boot_state') or '?'}   "
+          f"verified_boot: {values.get('verified_boot') or '?'}   selinux: {values.get('selinux') or '?'}")
+    su_path = values.get("su_path") or ""
+    print(f"  su binary: {su_path or 'not found'}")
+    magisk_path = values.get("magisk_path") or ""
+    if magisk_path:
+        version = values.get("magisk_version") or "?"
+        code = values.get("magisk_code") or "?"
+        print(f"  Magisk: {version} (code {code}) at {magisk_path}")
+    else:
+        print("  Magisk: not detected")
+    print(f"  Magisk modules: {len(modules)}")
+    for module_id, name, version, state in modules:
+        print(f"    - {module_id} | {name} | {version} | {state}")
+    if not magisk_path:
+        print("  Hint: bootloader unlock / Magisk root are documented in docs/UNLOCK_AND_ROOT.md")
+    return 0
+
+
+def cmd_magisk_module(args: argparse.Namespace, bridge: Bridge, manifest: dict) -> int:
+    zip_path = Path(args.zip).expanduser().resolve()
+    if not zip_path.is_file():
+        raise ToolError(f"Magisk module ZIP not found: {zip_path}")
+    if zip_path.suffix.lower() != ".zip":
+        raise ToolError(f"Magisk modules must be .zip files: {zip_path}")
+    target = bridge.adb_root_session(args.serial)
+    print(f"[magisk-module] target={target} zip={zip_path}")
+    remote = "/data/local/tmp/jmscflash_module.zip"
+    bridge.run_adb(["push", str(zip_path), remote], target=target, timeout=600)
+    script = (
+        MAGISK_LOOKUP_SH
+        + 'if [ -z "$MAGISK" ]; then\n'
+        '  echo "MAGISK_NOT_FOUND"\n'
+        '  exit 0\n'
+        'fi\n'
+        '"$MAGISK" --install-module ' + remote + '\n'
+    )
+    try:
+        output = bridge.shell_script(target, script, timeout=600)
+    finally:
+        bridge.run_adb(["shell", f"rm -f {remote}"], target=target, timeout=15, check=False)
+    clean = output.strip()
+    if clean:
+        print(clean)
+    if "MAGISK_NOT_FOUND" in clean:
+        raise ToolError("Magisk is not installed or not in PATH on the device. See docs/UNLOCK_AND_ROOT.md")
+    lowered = clean.lower()
+    if "installation failed" in lowered or "install failed" in lowered:
+        raise ToolError(f"Magisk reported a module installation failure for {zip_path.name}.")
+    print(f"[magisk-module] Installed {zip_path.name}. A reboot activates the module.")
+    if args.reboot:
+        print("[magisk-module] Rebooting device...")
+        bridge.run_adb(["reboot"], target=target, timeout=30, check=False)
+    else:
+        print(f"[magisk-module] Run: adb -s {target} reboot")
+    return 0
+
+
 def cmd_post_install(args: argparse.Namespace, bridge: Bridge, manifest: dict) -> int:
     target = bridge.adb_root_session(args.serial)
     print(f"[post-install] target={target}")
@@ -837,7 +972,9 @@ def run_menu() -> int:
             ("7", "Flash GApps ATV images (fastbootd)", "green"),
             ("8", "Set BootEnv values (otg_device, 1080p, permissive)", "magenta"),
             ("9", "Post-install setup (BLE, CEC, helper APKs)", "magenta"),
-            ("10", "Configure asset root / default target", "blue"),
+            ("10", "Check root / Magisk status (rooted ADB)", "cyan"),
+            ("11", "Install Magisk module ZIP (rooted ADB)", "magenta"),
+            ("12", "Configure asset root / default target", "blue"),
             ("0", "Exit", "red"),
         ]
         for key, label, colour in menu_items:
@@ -951,6 +1088,29 @@ def run_menu() -> int:
                 bridge.serial = target
                 cmd_post_install(args, bridge, manifest)
             elif choice == "10":
+                default_target = adb_default_target(bridge, state)
+                target = ask("ADB target (serial or IP:5555)", default_target)
+                if not target:
+                    raise ToolError("Target is required for root status.")
+                bridge.serial = target
+                cmd_root_status(menu_ns(serial=target), bridge, manifest)
+            elif choice == "11":
+                default_target = adb_default_target(bridge, state)
+                target = ask("ADB target (serial or IP:5555)", default_target)
+                if not target:
+                    raise ToolError("Target is required for Magisk module install.")
+                zip_path = ask("Magisk module ZIP path", "")
+                if not zip_path:
+                    raise ToolError("Magisk module ZIP path is required.")
+                reboot_answer = ask("Reboot after install? (y/N)", "n").lower()
+                bridge.serial = target
+                args = menu_ns(
+                    serial=target,
+                    zip=zip_path,
+                    reboot=reboot_answer in ("y", "yes"),
+                )
+                cmd_magisk_module(args, bridge, manifest)
+            elif choice == "12":
                 root_text = ask("Asset root folder (blank = auto)", str(state["asset_root"] or ""))
                 state["asset_root"] = Path(root_text).expanduser().resolve() if root_text else None
                 state["serial"] = ask("Default target / serial (blank = auto)", str(state["serial"] or "")) or None
@@ -1026,6 +1186,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--skip-cec", action="store_true", help="Skip HDMI-CEC settings.")
     p.add_argument("--skip-apks", action="store_true", help="Skip installing helper APKs.")
     p.set_defaults(func=cmd_post_install)
+
+    p = sub.add_parser("root-status", parents=[common], help="Show bootloader/slot/Magisk/root and installed Magisk module status over rooted ADB.")
+    p.set_defaults(func=cmd_root_status)
+
+    p = sub.add_parser("magisk-module", parents=[common], help="Install a Magisk module ZIP over rooted ADB.")
+    p.add_argument("--zip", required=True, help="Path to a Magisk module .zip file.")
+    p.add_argument("--reboot", action="store_true", help="Reboot the device after installing the module.")
+    p.set_defaults(func=cmd_magisk_module)
 
     return parser
 

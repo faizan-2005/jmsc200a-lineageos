@@ -2,6 +2,8 @@
 
 This is the long-form guide for `jmscflash.py`. Read [README.md](../README.md) first, especially the safety rules. The short version: **back up your own stock partitions, keep the stock boot chain, never switch slots, and expect to wipe data from stock recovery after flashing LineageOS.**
 
+If your STB is still locked/unrooted, complete [UNLOCK_AND_ROOT.md](UNLOCK_AND_ROOT.md) first; that guide covers the upstream OpenJioSTB-Systemless bootloader unlock, Magisk root, and module install flow. The flashing steps below assume your own stock backup exists and that you are on the stock boot chain unless you explicitly opted into the optional root workflow.
+
 The commands below assume you are in the repository root and that your image folders are either in `./images/` or in the asset root auto-detected by the script.
 
 ---
@@ -52,7 +54,7 @@ or export `JMSC200A_ASSET_ROOT` for the session.
 
 ## 1. Verify the device and take a backup
 
-Start from a rooted stock setup with USB debugging enabled. The security state should show an unlocked bootloader.
+Start from a rooted stock setup with USB debugging enabled. The security state should show an unlocked bootloader. If you have not done that yet, see [UNLOCK_AND_ROOT.md](UNLOCK_AND_ROOT.md) (upstream OpenJioSTB-Systemless unlock + Magisk stages).
 
 ```bash
 adb devices -l
@@ -272,6 +274,15 @@ If you also want to apply the BootEnv preset in the same command:
 ```bash
 python jmscflash.py post-install --target 192.168.1.180:5555 --bootenv-jar bootenv.jar
 ```
+
+If you rooted the device with Magisk, you can verify root and install Magisk module ZIPs afterwards (see [UNLOCK_AND_ROOT.md](UNLOCK_AND_ROOT.md)):
+
+```bash
+python jmscflash.py root-status --target 192.168.1.180:5555
+python jmscflash.py magisk-module --target 192.168.1.180:5555 --zip path\to\module.zip
+```
+
+Remember that the recovery data wipe removed `/data/adb`, so Magisk modules must be installed again after the first LineageOS boot.
 
 What it configures:
 

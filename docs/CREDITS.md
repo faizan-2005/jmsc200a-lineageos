@@ -45,8 +45,22 @@ No ROM images, APKs, stock firmware dumps, DRM keys, serial numbers, or MAC addr
 
 - Project: **OpenJioSTB-Systemless**
 - URL: https://github.com/themayankraut/OpenJioSTB-Systemless
-- Contribution: community root/systemless exploration and documentation for Jio STB tools. This repository does not include its binaries; the reference is provided so users can set up rooted ADB as required by the backup and post-install steps.
-- License/ownership: original author and contributors.
+- Contribution: upstream MicroACS ADB unlock, bootloader unlock/permissive pipeline, Magisk boot patching/root stages, bootloop protector, Magisk module tooling, and community documentation for Jio STB devices. This repository does not include its binaries, exploits, or module ZIPs; users obtain them from upstream. The documented unlock/root flow is described in [UNLOCK_AND_ROOT.md](UNLOCK_AND_ROOT.md).
+- License/ownership: `themayankraut` and contributors; upstream is distributed under PolyForm Strict 1.0.0 (noncommercial). All rights remain with the upstream author.
+
+### Magisk
+
+- Project: **Magisk** (`topjohnwu/Magisk`)
+- URL: https://github.com/topjohnwu/Magisk
+- Contribution: root solution used for optional boot image patching (`KEEPVERITY=true`), `magisk --install-module` module installation, and `magisk --remove-modules` recovery. Magisk APKs, binaries, and module ZIPs are not included in this repository.
+- License/ownership: `topjohnwu` and Magisk contributors.
+
+### JFC-Group / Housekeeping-PoC
+
+- Project: **Housekeeping-PoC**
+- URL: https://github.com/JFC-Group/Housekeeping-PoC
+- Contribution: initial JMS-series TR-069 exploit research used by the upstream OpenJioSTB-Systemless MicroACS unlock flow.
+- License/ownership: JFC-Group and Housekeeping-PoC contributors.
 
 ### bootenv.jar / JioSTB-JMSD200A-Unlock
 

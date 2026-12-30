@@ -168,6 +168,14 @@ for each setting, reads each key back with `BootEnv read`, and removes the tempo
 - Optional BootEnv preset via `--bootenv-jar`
 - APK installation via `adb install -r -g`
 
+### Root status
+
+`root-status` opens a rooted ADB session and runs a single `adb shell sh` script that reads device properties (`ro.product.model`, Android/Lineage build, active slot, `ro.boot.vbmeta.device_state`, verified boot state, `getenforce`), locates `su` and a Magisk binary (checking `magisk` in PATH, `/system/bin/magisk`, `/data/adb/magisk/magisk64|32`, `/debug_ramdisk/magisk`), prints Magisk version/code, and parses `module.prop` plus `disable`/`remove` flags under `/data/adb/modules/`.
+
+### Magisk modules
+
+`magisk-module --zip <file>` validates that the input is a `.zip`, opens a rooted ADB session, pushes it to `/data/local/tmp/jmscflash_module.zip`, runs the detected Magisk binary with `--install-module`, and removes the temporary ZIP. `--reboot` reboots after a successful install. The shell script never interpolates the local filename into device commands, so paths with spaces are safe. No boot image is downloaded, modified, or flashed by this command; unlock/root steps are documented in [UNLOCK_AND_ROOT.md](UNLOCK_AND_ROOT.md) and use the upstream OpenJioSTB-Systemless pipeline or the official Magisk app.
+
 ---
 
 ## Interactive menu

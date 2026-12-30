@@ -46,6 +46,7 @@ jmsc200a-lineageos/
 │   ├── FLASHING.md         # Step-by-step flashing walkthrough
 │   ├── ARCHITECTURE.md     # How the script and fastbootd flow work
 │   ├── TROUBLESHOOTING.md  # Common device/USB/ADB/display issues
+│   ├── UNLOCK_AND_ROOT.md  # Bootloader unlock, Magisk root, module install
 │   └── CREDITS.md          # Upstream projects and full attribution
 ├── images/                 # Your local image assets
 ├── apks/                   # Helper APKs for post-install
@@ -120,8 +121,9 @@ images/
 
 - Windows, Linux, or macOS with Python **3.10+**
 - Android Platform Tools (`adb` and `fastboot`) available in `PATH`
-- A **JMSC200A** STB (`ohm`, Amlogic S905X4) with an **unlocked bootloader**
-- Rooted ADB access (for backup, BootEnv, and post-install; enable **Developer options -> Rooted debugging** on LineageOS)
+- A **JMSC200A** STB (`ohm`, Amlogic S905X4) with an **unlocked bootloader** (see [docs/UNLOCK_AND_ROOT.md](docs/UNLOCK_AND_ROOT.md) if it is still locked)
+- Rooted ADB access (for backup, BootEnv, post-install, root status, and Magisk module install; enable **Developer options -> Rooted debugging** on LineageOS)
+- Optional Magisk root on the device for `root-status` / `magisk-module`; see [docs/UNLOCK_AND_ROOT.md](docs/UNLOCK_AND_ROOT.md)
 - Your **own full backup** of the stock partitions, especially `super`, `boot_<slot>`, `vendor_boot_<slot>`, `vbmeta_<slot>`, `vbmeta_system_<slot>`, `dtbo_<slot>`, `env`, and `factory`
 - The image files listed in `manifest.json`; checksums are checked automatically
 
@@ -133,12 +135,34 @@ No extra Python packages are needed. The toolkit uses only the Python standard l
 
 1. **Back up your own stock partitions before flashing anything.** A stock backup is the difference between a bad evening and a bricked box.
 2. **Never switch slots.** The script only ever calls `set_active` with the already-active slot. On this hardware the slots can alias the same physical `super` storage, so manual slot switching is dangerous.
-3. **Do not flash or erase** `boot_*`, `vendor_boot_*`, `dtbo_*`, `vendor_*`, `odm_*`, `oem_*`, `odm_ext_*`, `bootloader*`, `tee`, `param`, or `factory`. Keeping the stock boot chain is what keeps fastbootd and recovery available as your rescue path.
+3. **Do not flash or erase** `boot_*`, `vendor_boot_*`, `dtbo_*`, `vendor_*`, `odm_*`, `oem_*`, `odm_ext_*`, `bootloader*`, `tee`, `param`, or `factory` during the normal flashing flow. The toolkit's flashing commands never write to these partitions. The only documented exception is the optional manual Magisk root step in [docs/UNLOCK_AND_ROOT.md](docs/UNLOCK_AND_ROOT.md), where you flash only your own matching patched boot image for the active slot; keeping the stock boot chain backed up is what keeps fastbootd and recovery available as your rescue path.
 4. **Unplug USB wireless dongles** from the STB before using `fastboot` / `fastbootd` on the PC. They can cause USB write timeouts on Amlogic's `dwc2_a` controller.
 5. **Watch `snapshot-update-status`.** It must be `none`. If it says `merging`, run `fastboot snapshot-update cancel` first.
 6. **Use Android Recovery for wiping**, not `fastboot -w` or `fastboot erase userdata` (Amlogic fastbootd rejects those).
 7. **Wiping data resets `otg_device=0`** and can turn SELinux back to enforcing. Re-enable `otg_device=1` over rooted network ADB before the next fastbootd session.
 8. **First boot after LineageOS requires a data wipe** from stock recovery. Follow [docs/FLASHING.md](docs/FLASHING.md).
+9. **Bootloader unlock and root are optional, advanced steps** documented in [docs/UNLOCK_AND_ROOT.md](docs/UNLOCK_AND_ROOT.md). They modify the bootloader/security state and (for Magisk) the boot image; the `flash-lineage`, `flash-gapps`, and `prepare-vbmeta` commands themselves never write to `boot_*`. Always use your own backed-up images and keep the full stock backup.
+
+---
+
+## Bootloader unlock, root and Magisk modules
+
+Full step-by-step instructions are in [docs/UNLOCK_AND_ROOT.md](docs/UNLOCK_AND_ROOT.md). Summary:
+
+1. **Unlock + permissive + OTG:** use the upstream **OpenJioSTB-Systemless** toolkit (`MicroACS` over direct Ethernet, then Stage 1). It runs the unlock exploit, sets `EnableSelinux=permissive` and `otg_device=1`.
+2. **Backup stock boot/logo:** upstream Stage 2, plus `python jmscflash.py backup --target <ip>:5555 --out backups` once rooted ADB is available.
+3. **Root with Magisk:** upstream Stage 3 patches your own stock boot image with Magisk (`KEEPVERITY=true`) and flashes it, or see the manual Magisk patch section in the guide.
+4. **Install modules over rooted ADB:**
+
+   ```bash
+   # Check slot, boot state, su, Magisk and installed modules
+   python jmscflash.py root-status --target 192.168.1.180:5555
+
+   # Install a module ZIP (optional --reboot)
+   python jmscflash.py magisk-module --target 192.168.1.180:5555 --zip path\to\module.zip
+   ```
+
+The interactive menu has the same helpers under `[10]` (root status) and `[11]` (install Magisk module). The repo does **not** bundle unlock tools, exploit code, Magisk APKs, or module ZIPs; get them from their upstream authors and respect their licenses.
 
 ---
 
@@ -174,7 +198,9 @@ python jmscflash.py
    [7] Flash GApps ATV images (fastbootd)
    [8] Set BootEnv values (otg_device, 1080p, permissive)
    [9] Post-install setup (BLE, CEC, helper APKs)
-   [10] Configure asset root / default target
+   [10] Check root / Magisk status (rooted ADB)
+   [11] Install Magisk module ZIP (rooted ADB)
+   [12] Configure asset root / default target
    [0] Exit
 ------------------------------------------------------------------
 ```
@@ -210,6 +236,10 @@ fastboot reboot
 # After the device boots again:
 python jmscflash.py post-install --target 192.168.1.180:5555 --bootenv-jar bootenv.jar
 adb reboot
+
+# Optional: check root/Magisk and install a Magisk module over rooted ADB
+python jmscflash.py root-status --target 192.168.1.180:5555
+python jmscflash.py magisk-module --target 192.168.1.180:5555 --zip path\to\module.zip
 ```
 
 For a complete walkthrough with explanations, recovery menu steps, and notes about the first boot, read [docs/FLASHING.md](docs/FLASHING.md).
@@ -230,6 +260,8 @@ For a complete walkthrough with explanations, recovery menu steps, and notes abo
 | `jmscflash.py flash-gapps` | Verifies and flashes the GApps `product`/`system_ext` images by resizing the existing logical partitions |
 | `jmscflash.py bootenv --jar bootenv.jar` | Sets Droidlogic uboot environment values through `app_process` and `BootEnv` |
 | `jmscflash.py post-install` | Applies BLE/CEC settings, installs helper APKs, grants permissions, enables accessibility, and configures overlays |
+| `jmscflash.py root-status` | Shows slot, bootloader state, SELinux, `su`, Magisk version, and installed Magisk modules over rooted ADB |
+| `jmscflash.py magisk-module --zip <module.zip>` | Installs a Magisk module ZIP over rooted ADB (`--reboot` optional) |
 
 Common options:
 
@@ -300,7 +332,9 @@ This repo is **my original Python tooling and documentation**, built on top of c
 - **LineageOS** — LineageOS 18.1 TV ROM and build system
 - **MindTheGapps / LineageOS Android TV GApps work** — GApps base images and packaging
 - **ElectricEel** — `https://github.com/cygnusx-1-org/electriceel`
-- **OpenJioSTB-Systemless** — community root/systemless tooling: `https://github.com/themayankraut/OpenJioSTB-Systemless`
+- **OpenJioSTB-Systemless** — community MicroACS unlock, Magisk root pipeline and module tooling: `https://github.com/themayankraut/OpenJioSTB-Systemless`
+- **JFC-Group / Housekeeping-PoC** — initial JMS TR-069 unlock research: `https://github.com/JFC-Group/Housekeeping-PoC`
+- **Magisk** — root, boot image patching and module installation: `https://github.com/topjohnwu/Magisk`
 - **`4sudosu/JioSTB-JMSD200A-Unlock`** — `bootenv.jar` utility used for Droidlogic `BootEnv` values
 - **Android Platform Tools** — `adb` and `fastboot`
 - All helper APK authors and community testers who documented Jio STB experiments
