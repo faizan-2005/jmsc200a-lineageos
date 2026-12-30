@@ -38,7 +38,7 @@ Screenshots from a working `JMSC200A` running LineageOS 18.1 with the Google Pla
 
 ```text
 jmsc200a-lineageos/
-├── jmscflash.py            # Toolkit entry point (CLI + colorful interactive menu)
+├── jmscflash.py            # Toolkit entry point (interactive menu)
 ├── manifest.json           # Device info, image checksums, partition map, backup list
 ├── README.md               # You are reading this file
 ├── LICENSE                 # MIT license for the code/docs in this repo
@@ -47,9 +47,9 @@ jmsc200a-lineageos/
 │   ├── ARCHITECTURE.md     # How the script and fastbootd flow work
 │   ├── TROUBLESHOOTING.md  # Common device/USB/ADB/display issues
 │   └── CREDITS.md          # Upstream projects and full attribution
-├── images/                 # (Optional, git-ignored) your local image assets
-├── apks/                   # (Optional, git-ignored) helper APKs for post-install
-├── backups/                # (Optional, git-ignored) your stock backup output
+├── images/                 # Your local image assets
+├── apks/                   # Helper APKs for post-install
+├── backups/                # Your stock backup output
 └── .gitignore
 ```
 
