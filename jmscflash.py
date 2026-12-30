@@ -19,6 +19,8 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 VERSION = "1.0.0"
@@ -278,6 +280,94 @@ def cmd_manifest(args: argparse.Namespace, bridge: Bridge, manifest: dict) -> in
             )
         print()
     print(f"Backup partitions listed: {len(manifest['backup_partitions'])}")
+    return 0
+
+
+def download_file(url: str, dest: Path, expected_size: int, expected_hash: str) -> None:
+    partial = dest.with_name(dest.name + ".part")
+    request = urllib.request.Request(url, headers={"User-Agent": f"jmscflash/{VERSION}"})
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response, partial.open("wb") as handle:
+            total = int(response.headers.get("Content-Length") or expected_size)
+            done = 0
+            last_print = 0.0
+            while True:
+                chunk = response.read(1024 * 1024)
+                if not chunk:
+                    break
+                handle.write(chunk)
+                done += len(chunk)
+                now = time.monotonic()
+                if now - last_print >= 0.25 or done == total:
+                    percent = f"{done * 100 / total:5.1f}%" if total else human_size(done)
+                    sys.stdout.write(f"\r  {dest.name}: {percent} ({human_size(done)})")
+                    sys.stdout.flush()
+                    last_print = now
+            sys.stdout.write("\n")
+            sys.stdout.flush()
+        actual_size = partial.stat().st_size
+        if actual_size != expected_size:
+            raise ToolError(
+                f"Downloaded size mismatch for {dest.name}: expected {expected_size} bytes, got {actual_size}."
+            )
+        print(f"  verifying {dest.name} ...", flush=True)
+        actual_hash = sha256_file(partial)
+        if actual_hash != expected_hash:
+            raise ToolError(
+                f"SHA-256 mismatch for downloaded {dest.name}.\n"
+                f"  expected: {expected_hash}\n  actual:   {actual_hash}"
+            )
+        partial.replace(dest)
+    except KeyboardInterrupt:
+        partial.unlink(missing_ok=True)
+        print()
+        raise
+    except ToolError:
+        partial.unlink(missing_ok=True)
+        raise
+    except urllib.error.HTTPError as exc:
+        partial.unlink(missing_ok=True)
+        raise ToolError(f"Download failed for {dest.name}: HTTP {exc.code} {exc.reason} ({url})") from exc
+    except (urllib.error.URLError, OSError) as exc:
+        partial.unlink(missing_ok=True)
+        raise ToolError(f"Download failed for {dest.name}: {exc}") from exc
+
+
+def cmd_download(args: argparse.Namespace, bridge: Bridge, manifest: dict) -> int:
+    release = manifest.get("release") or {}
+    base_url = str(release.get("url") or "").rstrip("/")
+    if not base_url:
+        raise ToolError("manifest.json has no release.url entry; cannot download images.")
+    asset_root = resolve_asset_root(args.asset_root)
+    if asset_root is None:
+        asset_root = HERE / "images"
+        print(f"[download] No asset root found; using {asset_root}")
+    asset_root.mkdir(parents=True, exist_ok=True)
+    groups = list(manifest["groups"]) if args.group == "all" else [args.group]
+    print(f"[download] Release {release.get('tag', '?')} -> {base_url}")
+    print(f"[download] Destination asset root: {asset_root}")
+    downloaded = 0
+    skipped = 0
+    for group in groups:
+        spec = manifest["groups"][group]
+        dest_dir = asset_root / spec["root"]
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        for item in spec["items"]:
+            dest = dest_dir / item["file"]
+            expected_size = item["file_size"]
+            expected_hash = item["sha256"].lower()
+            if dest.is_file() and not args.force:
+                if dest.stat().st_size == expected_size and sha256_file(dest) == expected_hash:
+                    print(f"[skip] {item['file']} already present and verified")
+                    skipped += 1
+                    continue
+                print(f"[download] {item['file']} exists but does not match the manifest; downloading again")
+            url = f"{base_url}/{item['file']}"
+            print(f"[download] {item['file']} ({human_size(expected_size)}) <- {url}")
+            download_file(url, dest, expected_size, expected_hash)
+            print(f"  OK {item['file']} -> {dest}")
+            downloaded += 1
+    print(f"\n[download] Done: {downloaded} downloaded, {skipped} skipped. Asset root: {asset_root}")
     return 0
 
 
@@ -732,7 +822,7 @@ def run_menu() -> int:
             paint("   Device: ", "bold", "white")
             + paint(f"{manifest['device']['model']} / {manifest['device']['codename']} / {manifest['device']['soc']}", "white")
         )
-        root_text = str(auto_root) if auto_root else "not found (put images in ./images or configure option 9)"
+        root_text = str(auto_root) if auto_root else "not found (option 3 downloads images into ./images)"
         print(paint("   Assets: ", "bold", "white") + paint(root_text, "green" if auto_root else "red"))
         target_text = str(state["serial"]) if state["serial"] else "auto"
         print(paint("   Target: ", "bold", "white") + paint(target_text, "green"))
@@ -740,13 +830,14 @@ def run_menu() -> int:
         menu_items = [
             ("1", "Doctor / environment check", "cyan"),
             ("2", "Show manifest & checksums", "cyan"),
-            ("3", "Backup stock partitions (rooted ADB)", "yellow"),
-            ("4", "Prepare vbmeta (disable AVB verity/verification)", "yellow"),
-            ("5", "Flash LineageOS 18.1 TV (fastbootd)", "green"),
-            ("6", "Flash GApps ATV images (fastbootd)", "green"),
-            ("7", "Set BootEnv values (otg_device, 1080p, permissive)", "magenta"),
-            ("8", "Post-install setup (BLE, CEC, helper APKs)", "magenta"),
-            ("9", "Configure asset root / default target", "blue"),
+            ("3", "Download flashing images (GitHub Release)", "green"),
+            ("4", "Backup stock partitions (rooted ADB)", "yellow"),
+            ("5", "Prepare vbmeta (disable AVB verity/verification)", "yellow"),
+            ("6", "Flash LineageOS 18.1 TV (fastbootd)", "green"),
+            ("7", "Flash GApps ATV images (fastbootd)", "green"),
+            ("8", "Set BootEnv values (otg_device, 1080p, permissive)", "magenta"),
+            ("9", "Post-install setup (BLE, CEC, helper APKs)", "magenta"),
+            ("10", "Configure asset root / default target", "blue"),
             ("0", "Exit", "red"),
         ]
         for key, label, colour in menu_items:
@@ -767,6 +858,17 @@ def run_menu() -> int:
             elif choice == "2":
                 cmd_manifest(menu_ns(), bridge, manifest)
             elif choice == "3":
+                root_text = ask("Download destination asset root (blank = auto / ./images)", str(state["asset_root"] or ""))
+                group = ask("Group to download (all/lineage/gapps)", "all").lower()
+                if group not in ("all", "lineage", "gapps"):
+                    raise ToolError("Group must be all, lineage, or gapps.")
+                args = menu_ns(
+                    asset_root=Path(root_text).expanduser() if root_text else state["asset_root"],
+                    group=group,
+                    force=False,
+                )
+                cmd_download(args, bridge, manifest)
+            elif choice == "4":
                 default_target = adb_default_target(bridge, state)
                 target = ask("ADB target (serial or IP:5555)", default_target)
                 if not target:
@@ -786,7 +888,7 @@ def run_menu() -> int:
                 )
                 bridge.serial = target
                 cmd_backup(args, bridge, manifest)
-            elif choice == "4":
+            elif choice == "5":
                 default_serial = fastboot_default_serial(bridge, state)
                 serial = ask("Fastboot serial (blank = only device)", default_serial)
                 image = ask("Path to your own stock vbmeta_<slot>.img", "")
@@ -795,17 +897,6 @@ def run_menu() -> int:
                 args = menu_ns(serial=serial or None, image=image)
                 bridge.serial = serial or None
                 cmd_vbmeta(args, bridge, manifest)
-            elif choice == "5":
-                default_serial = fastboot_default_serial(bridge, state)
-                serial = ask("Fastboot serial (blank = only device)", default_serial)
-                root_text = ask("Asset root (blank = auto)", str(state["asset_root"] or ""))
-                args = menu_ns(
-                    asset_root=Path(root_text).expanduser() if root_text else None,
-                    serial=serial or None,
-                    yes=False,
-                )
-                bridge.serial = serial or None
-                cmd_flash_lineage(args, bridge, manifest)
             elif choice == "6":
                 default_serial = fastboot_default_serial(bridge, state)
                 serial = ask("Fastboot serial (blank = only device)", default_serial)
@@ -816,8 +907,19 @@ def run_menu() -> int:
                     yes=False,
                 )
                 bridge.serial = serial or None
-                cmd_flash_gapps(args, bridge, manifest)
+                cmd_flash_lineage(args, bridge, manifest)
             elif choice == "7":
+                default_serial = fastboot_default_serial(bridge, state)
+                serial = ask("Fastboot serial (blank = only device)", default_serial)
+                root_text = ask("Asset root (blank = auto)", str(state["asset_root"] or ""))
+                args = menu_ns(
+                    asset_root=Path(root_text).expanduser() if root_text else None,
+                    serial=serial or None,
+                    yes=False,
+                )
+                bridge.serial = serial or None
+                cmd_flash_gapps(args, bridge, manifest)
+            elif choice == "8":
                 default_target = adb_default_target(bridge, state)
                 target = ask("ADB target (serial or IP:5555)", default_target)
                 if not target:
@@ -830,7 +932,7 @@ def run_menu() -> int:
                 args = menu_ns(serial=target, jar=jar, set=set_list)
                 bridge.serial = target
                 cmd_bootenv(args, bridge, manifest)
-            elif choice == "8":
+            elif choice == "9":
                 default_target = adb_default_target(bridge, state)
                 target = ask("ADB target (serial or IP:5555)", default_target)
                 if not target:
@@ -848,7 +950,7 @@ def run_menu() -> int:
                 )
                 bridge.serial = target
                 cmd_post_install(args, bridge, manifest)
-            elif choice == "9":
+            elif choice == "10":
                 root_text = ask("Asset root folder (blank = auto)", str(state["asset_root"] or ""))
                 state["asset_root"] = Path(root_text).expanduser().resolve() if root_text else None
                 state["serial"] = ask("Default target / serial (blank = auto)", str(state["serial"] or "")) or None
@@ -890,6 +992,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("manifest", parents=[common], help="Print the image manifest and checksums.")
     p.set_defaults(func=cmd_manifest)
+
+    p = sub.add_parser("download", parents=[common], help="Download and verify the flashable images from the GitHub Release.")
+    p.add_argument("--group", choices=("all", "lineage", "gapps"), default="all", help="Which image group to download (default: all).")
+    p.add_argument("--force", action="store_true", help="Re-download even if a verified copy already exists.")
+    p.set_defaults(func=cmd_download)
 
     p = sub.add_parser("backup", parents=[common], help="Back up stock partitions over rooted ADB.")
     p.add_argument("--out", default="backups", help="Output directory (default: backups).")

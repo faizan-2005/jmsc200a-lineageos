@@ -2,6 +2,10 @@
   "schema": 1,
   "project": "jmsc200a-lineageos",
   "author": "Faizan-2005",
+  "release": {
+    "tag": "v1.0.0",
+    "url": "https://github.com/faizan-2005/jmsc200a-lineageos/releases/download/v1.0.0"
+  },
   "device": {
     "model": "JMSC200A",
     "codename": "ohm",

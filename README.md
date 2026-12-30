@@ -53,7 +53,7 @@ jmsc200a-lineageos/
 └── .gitignore
 ```
 
-The binary images and APKs are **not included** in this repository. The script looks for them automatically in a few sensible places, or you can pass `--asset-root`.
+The binary images and APKs are **not included** in git history. The script can download and verify the five flashable images for you (see [Download the image files](#download-the-image-files)), looks for them automatically in a few sensible places, or accepts `--asset-root`.
 
 ### Asset lookup order
 
@@ -75,6 +75,22 @@ The five flashable image files are attached to the GitHub Release, not stored in
 
 **Releases page:** <https://github.com/faizan-2005/jmsc200a-lineageos/releases/latest>
 
+Let the toolkit download and verify them automatically:
+
+```bash
+python jmscflash.py download
+```
+
+It downloads into the detected asset root, or `./images/` inside the repo when none exists, shows progress, checks each file's size and SHA-256 against `manifest.json`, and skips files that are already valid. Useful options:
+
+```text
+--asset-root PATH          Download into a specific asset root
+--group lineage|gapps      Download only one group (default: all)
+--force                    Re-download even if a verified file exists
+```
+
+Or download manually:
+
 | Group | File | Partition | File size | Partition size |
 | --- | --- | --- | ---: | ---: |
 | LineageOS | [`system_ext_lineage.img`](https://github.com/faizan-2005/jmsc200a-lineageos/releases/download/v1.0.0/system_ext_lineage.img) | `system_ext` | 80,519,232 | 80,760,832 |
@@ -83,7 +99,7 @@ The five flashable image files are attached to the GitHub Release, not stored in
 | GApps | [`system_ext_gapps.img`](https://github.com/faizan-2005/jmsc200a-lineageos/releases/download/v1.0.0/system_ext_gapps.img) | `system_ext` | 115,343,360 | 115,343,360 |
 | GApps | [`product_gapps.img`](https://github.com/faizan-2005/jmsc200a-lineageos/releases/download/v1.0.0/product_gapps.img) | `product` | 629,145,600 | 629,145,600 |
 
-After downloading, create this layout:
+The `download` command creates this layout automatically; if you download manually, arrange the files like this:
 
 ```text
 images/
@@ -151,13 +167,14 @@ python jmscflash.py
 ------------------------------------------------------------------
    [1] Doctor / environment check
    [2] Show manifest & checksums
-   [3] Backup stock partitions (rooted ADB)
-   [4] Prepare vbmeta (disable AVB verity/verification)
-   [5] Flash LineageOS 18.1 TV (fastbootd)
-   [6] Flash GApps ATV images (fastbootd)
-   [7] Set BootEnv values (otg_device, 1080p, permissive)
-   [8] Post-install setup (BLE, CEC, helper APKs)
-   [9] Configure asset root / default target
+   [3] Download flashing images (GitHub Release)
+   [4] Backup stock partitions (rooted ADB)
+   [5] Prepare vbmeta (disable AVB verity/verification)
+   [6] Flash LineageOS 18.1 TV (fastbootd)
+   [7] Flash GApps ATV images (fastbootd)
+   [8] Set BootEnv values (otg_device, 1080p, permissive)
+   [9] Post-install setup (BLE, CEC, helper APKs)
+   [10] Configure asset root / default target
    [0] Exit
 ------------------------------------------------------------------
 ```
@@ -167,7 +184,10 @@ The menu prompts for the target, file paths, and confirmations before running ea
 ### 3. Or use the CLI directly
 
 ```bash
-# Prepare images (expected folders next to the repo or in ./images)
+# Download the five verified images from the GitHub Release
+python jmscflash.py download
+
+# Inspect the manifest and checksums
 python jmscflash.py manifest
 
 # Backup stock partitions over rooted ADB
@@ -203,6 +223,7 @@ For a complete walkthrough with explanations, recovery menu steps, and notes abo
 | `jmscflash.py` / `jmscflash.py menu` | Opens the colourful interactive menu |
 | `jmscflash.py doctor` | Checks `adb`/`fastboot`, connected devices, and image asset layout |
 | `jmscflash.py manifest` | Prints image names, target partitions, sizes, and checksum prefixes |
+| `jmscflash.py download` | Downloads the flashable images from the GitHub Release and verifies size + SHA-256 (`--group`, `--force`) |
 | `jmscflash.py backup` | Reads partitions over rooted ADB into `.img` files and writes `SHA256SUMS.txt` + `backup_info.txt` |
 | `jmscflash.py prepare-vbmeta --image <stock vbmeta>` | Flashes your own stock `vbmeta_<slot>.img` with verity/verification disabled |
 | `jmscflash.py flash-lineage` | Verifies LineageOS images, recreates logical OS partitions on the active slot, and flashes them |
@@ -237,6 +258,7 @@ is.bestmode=true
 `manifest.json` is the single source of truth for the flashable groups. It records:
 
 - Device identity (`JMSC200A` / `ohm` / Amlogic S905X4)
+- GitHub Release tag and base URL used by `download`
 - LineageOS 18.1 TV images (`system`, `system_ext`, `product`) — flash mode `create`
 - GApps ATV images (`system_ext`, `product`) — flash mode `resize`
 - Logical **partition sizes** (used for `create-logical-partition` / `resize-logical-partition`), exact **file sizes**, and SHA-256 hashes

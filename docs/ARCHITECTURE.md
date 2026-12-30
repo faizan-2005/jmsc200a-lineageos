@@ -23,6 +23,10 @@ There is no hidden state and no configuration database. The manifest is the only
   "schema": 1,
   "project": "jmsc200a-lineageos",
   "author": "Faizan-2005",
+  "release": {
+    "tag": "v1.0.0",
+    "url": "https://github.com/faizan-2005/jmsc200a-lineageos/releases/download/v1.0.0"
+  },
   "device": {
     "model": "JMSC200A",
     "codename": "ohm",
@@ -50,6 +54,7 @@ There is no hidden state and no configuration database. The manifest is the only
 }
 ```
 
+- `release.url` is the base URL used by `download`; each item is fetched as `<release.url>/<file>`.
 - `groups.lineage.mode` is `create`: each item's logical partition is deleted if present, recreated with the manifest `partition_size`, then flashed.
 - `groups.gapps.mode` is `resize`: existing logical partitions (`product`, `system_ext`) are resized to `partition_size` and then flashed.
 - Partition names in `items` are **base names** (for example `system`). The active slot suffix (`_a` or `_b`) is appended at runtime and is always derived from the device, never hardcoded.
@@ -71,6 +76,19 @@ If you use a custom image build, update `partition_size`, `file_size`, and `sha2
 6. sibling `JMSC200A_LineageOS18.1_Share` folder, if present
 
 A directory qualifies when it contains `lineage_os_18.1_v2/` or `gapps_atv_fixed/`. Helper APKs are looked up at `<asset-root>/apks/` during `post-install` unless `--apks-dir` is supplied.
+
+---
+
+## Image download flow (`download`)
+
+`cmd_download()` reads `release.url` from the manifest and downloads into the detected asset root (or `HERE/images/` when no asset root exists yet):
+
+1. Existing files are hashed and skipped when they already match `file_size` and `sha256` (unless `--force`).
+2. Each missing/invalid file is streamed with `urllib.request` to `<file>.part` while printing progress.
+3. The `.part` file is checked against `file_size` and `sha256` from the manifest; only then is it renamed to the final name. Failed downloads remove the `.part` file.
+4. `--group lineage|gapps` limits the download to one group; `--asset-root` chooses the destination.
+
+No third-party Python package is required: downloads use only the standard library.
 
 ---
 

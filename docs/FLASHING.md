@@ -8,7 +8,13 @@ The commands below assume you are in the repository root and that your image fol
 
 ## 0. Prepare the file layout
 
-Download the five image files from the [GitHub Releases page](https://github.com/faizan-2005/jmsc200a-lineageos/releases/latest) and arrange them in two folders (the release does **not** include `boot` or `vbmeta` images; those come from your own stock backup):
+The easiest way is to let the script download and verify all five images:
+
+```bash
+python jmscflash.py download
+```
+
+Add `--asset-root PATH` to choose where they go; otherwise it uses an existing asset root or creates `./images/`. You can also download manually from the [GitHub Releases page](https://github.com/faizan-2005/jmsc200a-lineageos/releases/latest) and arrange the files in two folders. The release does **not** include `boot` or `vbmeta` images; those come from your own stock backup:
 
 ```text
 <asset-root>/
