@@ -1,0 +1,26 @@
+# Local image/asset folders: never commit ROM images, APKs, or backups
+images/
+apks/
+backups/
+*.img
+*.apk
+*.jar
+*.tar
+*.zip
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.venv/
+venv/
+env/
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini

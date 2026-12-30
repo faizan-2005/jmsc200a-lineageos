@@ -1,0 +1,90 @@
+{
+  "schema": 1,
+  "project": "jmsc200a-lineageos",
+  "author": "Faizan-2005",
+  "device": {
+    "model": "JMSC200A",
+    "codename": "ohm",
+    "soc": "Amlogic S905X4",
+    "stock_android": "11",
+    "target_rom": "LineageOS 18.1 TV",
+    "bootloader_note": "fastbootd (userspace fastboot) is required for logical-partition flashing"
+  },
+  "groups": {
+    "lineage": {
+      "description": "LineageOS 18.1 TV system, system_ext and product images",
+      "root": "lineage_os_18.1_v2",
+      "mode": "create",
+      "items": [
+        {
+          "file": "system_ext_lineage.img",
+          "partition": "system_ext",
+          "size": 80760832,
+          "sha256": "184450340c78699c1a8539682522a08a132763ab612ab3a0651fa02e367e6513"
+        },
+        {
+          "file": "product_lineage.img",
+          "partition": "product",
+          "size": 138174464,
+          "sha256": "e7356f87a70958055a3a9d593651fbf40c9e636709c858dfe6c051f57a659121"
+        },
+        {
+          "file": "system_lineage.img",
+          "partition": "system",
+          "size": 606732288,
+          "sha256": "5772de4cc80c06a146cbdca237e5378bce61d1a5c8455e31db58ad0a01f8268e"
+        }
+      ]
+    },
+    "gapps": {
+      "description": "MindTheGapps 11.0 ARM ATV images with the native library fixes baked in",
+      "root": "gapps_atv_fixed",
+      "mode": "resize",
+      "items": [
+        {
+          "file": "system_ext_gapps.img",
+          "partition": "system_ext",
+          "size": 115343360,
+          "sha256": "84a1b8559c30122fb732e9162a445144a40d0a704f833ec1d34b8ce02ed999f4"
+        },
+        {
+          "file": "product_gapps.img",
+          "partition": "product",
+          "size": 629145600,
+          "sha256": "b2fdd28f647f053881ad9bebf7f5d6e1c53bf332521d6acb6e0c3053eb5cbdb7"
+        }
+      ]
+    }
+  },
+  "backup_partitions": [
+    "super",
+    "boot_a",
+    "boot_b",
+    "vendor_boot_a",
+    "vendor_boot_b",
+    "vbmeta_a",
+    "vbmeta_b",
+    "vbmeta_system_a",
+    "vbmeta_system_b",
+    "dtbo_a",
+    "dtbo_b",
+    "env",
+    "factory",
+    "tee",
+    "param",
+    "logo",
+    "frp",
+    "metadata",
+    "misc",
+    "bootloader",
+    "oem_a",
+    "oem_b",
+    "odm_ext_a",
+    "odm_ext_b",
+    "reserved",
+    "rsv",
+    "cri_data",
+    "mmcblk0boot0",
+    "mmcblk0boot1"
+  ]
+}
