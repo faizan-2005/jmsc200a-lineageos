@@ -24,7 +24,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 AUTHOR = "Faizan-2005"
 HERE = Path(__file__).resolve().parent
 MANIFEST_PATH = HERE / "manifest.json"

@@ -2,7 +2,7 @@
 
 > **A clean, Python-based flashing companion for the Jio STB `JMSC200A` (Amlogic S905X4 / `ohm`)**
 >
-> Author: **Faizan-2005** · Version: **1.0.0** · Purpose: **educational and personal experimentation**
+> Author: **Faizan-2005** · Version: **1.1.0** · Purpose: **educational and personal experimentation**
 
 This project is my own take on installing and setting up **LineageOS 18.1 TV** on the Jio STB `JMSC200A`. It is written from scratch in Python, with a transparent manifest, SHA-256 verification before every flash, slot-aware fastbootd logic, and a colourful terminal menu for people who prefer selecting options instead of remembering long commands.
 

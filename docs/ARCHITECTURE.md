@@ -24,8 +24,11 @@ There is no hidden state and no configuration database. The manifest is the only
   "project": "jmsc200a-lineageos",
   "author": "Faizan-2005",
   "release": {
-    "tag": "v1.0.0",
-    "url": "https://github.com/faizan-2005/jmsc200a-lineageos/releases/download/v1.0.0"
+    "tag": "v1.1.0",
+    "url": "https://github.com/faizan-2005/jmsc200a-lineageos/releases/download/v1.1.0",
+    "archive": "jmsc200a-images-v1.1.0.zip",
+    "archive_size": 699012397,
+    "archive_sha256": "3549a595f88de12488a3aaf3d9be3e062bdd6d5d9abeeae8a7cf9347f7067a62"
   },
   "device": {
     "model": "JMSC200A",
