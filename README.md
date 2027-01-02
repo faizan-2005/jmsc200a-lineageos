@@ -12,7 +12,11 @@ This project is my own take on installing and setting up **LineageOS 18.1 TV** o
 
 ## Screenshots
 
-Screenshots from a working `JMSC200A` running LineageOS 18.1 with the Google Play Store and helper setup. Personal details in the settings screenshot are redacted.
+Screenshots from a working `JMSC200A` running LineageOS 18.1 with the Google Play Store and helper setup, plus the toolkit's interactive menu. Personal details in the settings screenshot are redacted.
+
+| **Flashing Toolkit menu** |
+| --- |
+| ![jmscflash.py interactive menu](docs/screenshots/jmscflash-menu.png) |
 
 | About / LineageOS build | Google Play Store |
 | --- | --- |
