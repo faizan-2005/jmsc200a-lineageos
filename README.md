@@ -6,7 +6,7 @@
 
 This project is my own take on installing and setting up **LineageOS 18.1 TV** on the Jio STB `JMSC200A`. It is written from scratch in Python, with a transparent manifest, SHA-256 verification before every flash, slot-aware fastbootd logic, and a colourful terminal menu for people who prefer selecting options instead of remembering long commands.
 
-> **This repository is not affiliated with Reliance Jio, Google, LineageOS, MindTheGapps, Amlogic, or any other project mentioned here.** No ROM images or APKs are stored in git; the five flashable image files are attached to the Releases page. You still keep your own stock backup. Read [docs/CREDITS.md](docs/CREDITS.md) for full attribution.
+> **This repository is not affiliated with Reliance Jio, Google, LineageOS, MindTheGapps, Amlogic, or any other project mentioned here.** No ROM images or APKs are stored in git; the five flashable image files are attached to the Releases page as a single ZIP archive. You still keep your own stock backup. Read [docs/CREDITS.md](docs/CREDITS.md) for full attribution.
 
 ---
 
@@ -72,35 +72,25 @@ If the folders are found, helper APKs are taken from `<asset-root>/apks/` unless
 
 ## Download the image files
 
-The five flashable image files are attached to the GitHub Release, not stored in git:
+The five flashable image files are attached to the GitHub Release as one ZIP archive, not stored in git:
 
 **Releases page:** <https://github.com/faizan-2005/jmsc200a-lineageos/releases/latest>
 
-Let the toolkit download and verify them automatically:
+Let the toolkit download, verify, and extract them automatically:
 
 ```bash
 python jmscflash.py download
 ```
 
-It downloads into the detected asset root, or `./images/` inside the repo when none exists, shows progress, checks each file's size and SHA-256 against `manifest.json`, and skips files that are already valid. Useful options:
+It downloads the release ZIP into the detected asset root, or `./images/` inside the repo when none exists, shows progress, verifies the archive and each extracted file's size and SHA-256 against `manifest.json`, and skips files that are already valid. Useful options:
 
 ```text
 --asset-root PATH          Download into a specific asset root
---group lineage|gapps      Download only one group (default: all)
+--group lineage|gapps      Extract only one group (default: all)
 --force                    Re-download even if a verified file exists
 ```
 
-Or download manually:
-
-| Group | File | Partition | File size | Partition size |
-| --- | --- | --- | ---: | ---: |
-| LineageOS | [`system_ext_lineage.img`](https://github.com/faizan-2005/jmsc200a-lineageos/releases/download/v1.0.0/system_ext_lineage.img) | `system_ext` | 80,519,232 | 80,760,832 |
-| LineageOS | [`product_lineage.img`](https://github.com/faizan-2005/jmsc200a-lineageos/releases/download/v1.0.0/product_lineage.img) | `product` | 137,756,772 | 138,174,464 |
-| LineageOS | [`system_lineage.img`](https://github.com/faizan-2005/jmsc200a-lineageos/releases/download/v1.0.0/system_lineage.img) | `system` | 604,872,864 | 606,732,288 |
-| GApps | [`system_ext_gapps.img`](https://github.com/faizan-2005/jmsc200a-lineageos/releases/download/v1.0.0/system_ext_gapps.img) | `system_ext` | 115,343,360 | 115,343,360 |
-| GApps | [`product_gapps.img`](https://github.com/faizan-2005/jmsc200a-lineageos/releases/download/v1.0.0/product_gapps.img) | `product` | 629,145,600 | 629,145,600 |
-
-The `download` command creates this layout automatically; if you download manually, arrange the files like this:
+Or download the ZIP manually from the [Releases page](https://github.com/faizan-2005/jmsc200a-lineageos/releases/latest) and extract it **inside the repository folder**. The archive has an `images/` top-level folder, so it creates this layout automatically:
 
 ```text
 images/
@@ -112,6 +102,14 @@ images/
     ├── system_ext_gapps.img
     └── product_gapps.img
 ```
+
+| Group | File | Partition | File size | Partition size |
+| --- | --- | --- | ---: | ---: |
+| LineageOS | `system_ext_lineage.img` | `system_ext` | 80,519,232 | 80,760,832 |
+| LineageOS | `product_lineage.img` | `product` | 137,756,772 | 138,174,464 |
+| LineageOS | `system_lineage.img` | `system` | 604,872,864 | 606,732,288 |
+| GApps | `system_ext_gapps.img` | `system_ext` | 115,343,360 | 115,343,360 |
+| GApps | `product_gapps.img` | `product` | 629,145,600 | 629,145,600 |
 
 > **Boot and vbmeta images are not downloadable and not included.** `boot_<slot>.img` and `vbmeta_<slot>.img` are device-specific stock partitions: back them up from your own STB with `python jmscflash.py backup ...` before flashing. The toolkit never flashes `boot` and only uses your own backed-up `vbmeta_<slot>.img` in `prepare-vbmeta`.
 

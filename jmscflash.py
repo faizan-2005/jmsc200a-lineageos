@@ -21,6 +21,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import zipfile
 from pathlib import Path
 
 VERSION = "1.0.0"
@@ -306,13 +307,13 @@ def download_file(url: str, dest: Path, expected_size: int, expected_hash: str) 
             sys.stdout.write("\n")
             sys.stdout.flush()
         actual_size = partial.stat().st_size
-        if actual_size != expected_size:
+        if expected_size and actual_size != expected_size:
             raise ToolError(
                 f"Downloaded size mismatch for {dest.name}: expected {expected_size} bytes, got {actual_size}."
             )
         print(f"  verifying {dest.name} ...", flush=True)
         actual_hash = sha256_file(partial)
-        if actual_hash != expected_hash:
+        if expected_hash and actual_hash != expected_hash:
             raise ToolError(
                 f"SHA-256 mismatch for downloaded {dest.name}.\n"
                 f"  expected: {expected_hash}\n  actual:   {actual_hash}"
@@ -333,6 +334,39 @@ def download_file(url: str, dest: Path, expected_size: int, expected_hash: str) 
         raise ToolError(f"Download failed for {dest.name}: {exc}") from exc
 
 
+def extract_zip_member(archive: zipfile.ZipFile, member_name: str, dest: Path, expected_size: int, expected_hash: str) -> None:
+    try:
+        info = archive.getinfo(member_name)
+    except KeyError as exc:
+        raise ToolError(f"Release archive is missing expected entry: {member_name}") from exc
+    partial = dest.with_name(dest.name + ".part")
+    digest = hashlib.sha256()
+    done = 0
+    try:
+        with archive.open(info) as source, partial.open("wb") as handle:
+            while True:
+                chunk = source.read(1024 * 1024)
+                if not chunk:
+                    break
+                handle.write(chunk)
+                digest.update(chunk)
+                done += len(chunk)
+        if done != expected_size:
+            raise ToolError(
+                f"Extracted size mismatch for {dest.name}: expected {expected_size} bytes, got {done}."
+            )
+        actual_hash = digest.hexdigest()
+        if actual_hash != expected_hash:
+            raise ToolError(
+                f"SHA-256 mismatch for extracted {dest.name}.\n"
+                f"  expected: {expected_hash}\n  actual:   {actual_hash}"
+            )
+        partial.replace(dest)
+    except Exception:
+        partial.unlink(missing_ok=True)
+        raise
+
+
 def cmd_download(args: argparse.Namespace, bridge: Bridge, manifest: dict) -> int:
     release = manifest.get("release") or {}
     base_url = str(release.get("url") or "").rstrip("/")
@@ -348,6 +382,7 @@ def cmd_download(args: argparse.Namespace, bridge: Bridge, manifest: dict) -> in
     print(f"[download] Destination asset root: {asset_root}")
     downloaded = 0
     skipped = 0
+    pending: list[tuple[dict, dict, Path]] = []
     for group in groups:
         spec = manifest["groups"][group]
         dest_dir = asset_root / spec["root"]
@@ -362,9 +397,39 @@ def cmd_download(args: argparse.Namespace, bridge: Bridge, manifest: dict) -> in
                     skipped += 1
                     continue
                 print(f"[download] {item['file']} exists but does not match the manifest; downloading again")
+            pending.append((spec, item, dest))
+    archive_name = str(release.get("archive") or "").strip()
+    if pending and archive_name:
+        archive_path = asset_root / archive_name
+        archive_url = f"{base_url}/{archive_name}"
+        archive_size = int(release.get("archive_size") or 0)
+        archive_hash = str(release.get("archive_sha256") or "").lower()
+        size_text = human_size(archive_size) if archive_size else "unknown size"
+        print(f"[download] Archive {archive_name} ({size_text}) <- {archive_url}")
+        try:
+            download_file(archive_url, archive_path, archive_size, archive_hash)
+            with zipfile.ZipFile(archive_path) as archive:
+                for spec, item, dest in pending:
+                    member_name = f"images/{spec['root']}/{item['file']}"
+                    print(f"[extract] {member_name} -> {dest}")
+                    extract_zip_member(
+                        archive,
+                        member_name,
+                        dest,
+                        item["file_size"],
+                        item["sha256"].lower(),
+                    )
+                    print(f"  OK {item['file']}")
+                    downloaded += 1
+        except zipfile.BadZipFile as exc:
+            raise ToolError(f"Downloaded archive is not a valid ZIP file: {archive_path.name}") from exc
+        finally:
+            archive_path.unlink(missing_ok=True)
+    elif pending:
+        for spec, item, dest in pending:
             url = f"{base_url}/{item['file']}"
-            print(f"[download] {item['file']} ({human_size(expected_size)}) <- {url}")
-            download_file(url, dest, expected_size, expected_hash)
+            print(f"[download] {item['file']} ({human_size(item['file_size'])}) <- {url}")
+            download_file(url, dest, item["file_size"], item["sha256"].lower())
             print(f"  OK {item['file']} -> {dest}")
             downloaded += 1
     print(f"\n[download] Done: {downloaded} downloaded, {skipped} skipped. Asset root: {asset_root}")
@@ -822,6 +887,7 @@ def cmd_post_install(args: argparse.Namespace, bridge: Bridge, manifest: dict) -
         "pm grant com.helper.jioblemic android.permission.ACCESS_FINE_LOCATION 2>/dev/null || true\n"
         "pm grant com.helper.jioblemic android.permission.RECORD_AUDIO 2>/dev/null || true\n"
         "appops set com.helper.volumeosd SYSTEM_ALERT_WINDOW allow || true\n"
+        "am start-foreground-service -n com.helper.volumeosd/.VolumeService || true\n"
         "appops set com.helper.cornerclock SYSTEM_ALERT_WINDOW allow || true\n"
         "dumpsys deviceidle whitelist +com.helper.cornerclock || true\n"
         "am start-foreground-service -n com.helper.cornerclock/.ClockService || true\n"
