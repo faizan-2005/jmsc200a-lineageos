@@ -178,13 +178,18 @@ python jmscflash.py doctor
 python jmscflash.py
 ```
 
+![jmscflash.py interactive menu in Command Prompt](docs/screenshots/jmscflash-menu.png)
+
+<details>
+<summary>Plain-text menu preview</summary>
+
 ```text
 ==================================================================
    JMSC200A LineageOS 18.1 Flashing Toolkit
    Author: Faizan-2005   |   Educational use only
 ==================================================================
    Device: JMSC200A / ohm / Amlogic S905X4
-   Assets: D:\JMSC200A_LineageOS18.1_Share\JMSC200A_LineageOS18.1_Share
+   Assets: D:\JMSC200A
    Target: auto
 ------------------------------------------------------------------
    [1] Doctor / environment check
@@ -202,6 +207,8 @@ python jmscflash.py
    [0] Exit
 ------------------------------------------------------------------
 ```
+
+</details>
 
 The menu prompts for the target, file paths, and confirmations before running each action. It uses ANSI colours on Windows Terminal/PowerShell, Linux, and macOS, and automatically disables colour when output is redirected or `NO_COLOR` is set.
 
